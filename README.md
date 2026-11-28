@@ -9,7 +9,7 @@ Dự án xuất phát từ nghiên cứu của **Phạm Bảo Như và Huỳnh K
 ## Hành trình của người tham gia
 
 1. **Đăng nhập và làm khảo sát đầu kỳ.** Người tham gia cần có tài khoản để nộp khảo sát. Điểm lần đầu của ba chỉ số — lòng biết ơn, hành vi ủng hộ xã hội và ý nghĩa cuộc sống — là mốc so sánh.
-2. **Làm nhiệm vụ mỗi ngày.** Người tham gia làm nhiệm vụ trên tài khoản của mình, chẳng hạn ghi lại điều mình trân trọng, suy ngẫm về một việc có ý nghĩa hoặc ghi nhận hành động giúp đỡ người khác. Cẩm nang hướng dẫn thực hành. Chatbot dùng **Groq Auto** theo mô tả vận hành của dự án và giúp gợi ý khi người tham gia cần thêm hướng dẫn.
+2. **Làm nhiệm vụ mỗi ngày.** Người tham gia làm nhiệm vụ trên tài khoản của mình, chẳng hạn ghi lại điều mình trân trọng, suy ngẫm về một việc có ý nghĩa hoặc ghi nhận hành động giúp đỡ người khác. Cẩm nang và chatbot hỗ trợ người tham gia khi cần gợi ý thực hành hoặc có thắc mắc về nhiệm vụ.
 3. **Khảo sát lại sau mỗi 7 ngày.** Theo lịch của chương trình, người tham gia được yêu cầu làm lại cùng bài khảo sát. Kết quả được lưu theo tài khoản để so với mốc đầu kỳ và những lần trước.
 4. **Xem tiến độ trên dashboard.** Biểu đồ khảo sát đặt kết quả từng lần đo trên cùng trục thời gian. Các biểu đồ nhiệm vụ giúp người tham gia xem mình đã thực hành ra sao giữa hai lần đo.
 
@@ -29,7 +29,13 @@ Ví dụ, nếu điểm lòng biết ơn từ **4,2** ở lần đầu lên **4,
 | --- | --- |
 | React, TypeScript, Vite và Tailwind CSS | Hiển thị khảo sát, bài tập hằng ngày, cẩm nang và bài báo. Dashboard dùng Recharts để vẽ biểu đồ. |
 | Supabase Auth và PostgreSQL | Xác thực tài khoản. Backend thu thập và lưu câu trả lời, điểm khảo sát và thời điểm nộp trong `survey_responses`. Bài tập, phản hồi và điểm hằng ngày được lưu theo tài khoản để dựng dashboard. |
-| Supabase Edge Functions | Xử lý các yêu cầu chat, chấm bài tập và tải cẩm nang. Chatbot có thể tra cứu nội dung đã nạp vào kho kiến thức. |
+| Supabase Edge Functions | Tra cứu tài liệu cho chatbot, chấm một số bài tập hằng ngày và tải cẩm nang. |
+
+### Chatbot và chấm điểm bằng AI
+
+Backend tra cứu tài liệu đã lưu, gồm cơ sở lý thuyết và câu hỏi thường gặp, rồi gửi nội dung liên quan cùng câu hỏi tới dịch vụ AI. API key dùng để xác thực các yêu cầu từ backend. Chatbot dựa trên tài liệu để giải đáp, đưa ra gợi ý thực hành và hỗ trợ người tham gia trong phạm vi **lòng biết ơn, ý nghĩa cuộc sống và hành vi ủng hộ xã hội**.
+
+Khi người tham gia nộp bài viết về lòng biết ơn hoặc ý nghĩa cuộc sống, backend gọi AI để chấm theo tiêu chí của bài tập. Dashboard dùng các điểm này để hiển thị tiến độ thực hành. [Mã tra cứu và trả lời](supabase/functions/chat/index.ts) · [Mã chấm điểm nhiệm vụ](supabase/functions/score-daily-tasks/index.ts)
 
 ### Sơ đồ luồng dữ liệu
 
@@ -44,7 +50,7 @@ flowchart TD
 
     Tasks --> Responses[("Tiến độ và phản hồi hằng ngày")]
     Responses --> Dashboard
-    Tasks --> Score["Edge Function chấm nhiệm vụ"]
+    Tasks --> Score["Backend gọi AI để chấm bài viết"]
     Score --> Scores[("Điểm hằng ngày")]
     Scores --> Dashboard
 
@@ -53,16 +59,14 @@ flowchart TD
 
     User --> Chat["Hỏi chatbot"]
     Chat --> ChatFn["Edge Function chat"]
-    ChatFn <--> Knowledge[("Kho kiến thức")]
-    ChatFn <--> AI["Dịch vụ AI"]
-    ChatFn --> Reply["Phản hồi cho người tham gia"]
+    ChatFn <-->|Tra cứu| Knowledge[("Tài liệu và câu hỏi thường gặp")]
+    ChatFn <-->|Gửi câu hỏi và ngữ cảnh| AI["Dịch vụ AI"]
+    ChatFn --> Reply["Giải đáp và gợi ý trong phạm vi dự án"]
 ```
 
 Dashboard đọc dữ liệu theo tài khoản để vẽ biểu đồ. Kết quả khảo sát dùng để so sánh ba chỉ số qua các lần đo, còn phản hồi và điểm nhiệm vụ cho thấy diễn biến trong tuần. Nét đứt biểu thị bước khảo sát lại theo quy trình 7 ngày của dự án.
 
-
-
-**Đối chiếu với mã trên GitHub.** Quy trình trên mô tả cách dự án sử dụng Groq Auto và khảo sát lại theo chu kỳ 7 ngày. Trên nhánh `main` tại `34b346f`, [Edge Function `chat`](supabase/functions/chat/index.ts) vẫn gọi Hive. Mã có vòng lặp 7 ngày cho một phần câu hỏi bài tập và biểu đồ khảo sát nhiều lần, nhưng chưa thấy logic tự yêu cầu làm lại khảo sát sau mỗi 7 ngày. Ở bản này, khách có thể mở màn hình khảo sát. [Chính sách lưu kết quả](supabase/migrations/20251227185404_create_three_part_survey_system.sql) yêu cầu tài khoản đã xác thực và chỉ cho đọc kết quả của chính tài khoản đó.
+**Đối chiếu với mã trên GitHub.** Theo mô tả vận hành của dự án, chatbot sử dụng Groq Auto. Trong mã nguồn tại `34b346f`, Edge Function `chat` gọi Hive. Mã có vòng lặp 7 ngày cho một phần câu hỏi bài tập và biểu đồ khảo sát nhiều lần, nhưng chưa thấy logic tự yêu cầu làm lại khảo sát sau mỗi 7 ngày. Ở bản này, khách có thể mở màn hình khảo sát. [Chính sách lưu kết quả](supabase/migrations/20251227185404_create_three_part_survey_system.sql) yêu cầu tài khoản đã xác thực và chỉ cho đọc kết quả của chính tài khoản đó.
 
 ## Chạy thử giao diện
 
